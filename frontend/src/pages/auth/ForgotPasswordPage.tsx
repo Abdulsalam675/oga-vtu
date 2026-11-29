@@ -1,13 +1,25 @@
 import React, { memo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import AuthFormLayout from "../../components/layout/AuthFormLayout";
 import AuthInput from "../../components/inputs/AuthInput";
 import { forgotPasswordSchema } from "../../schemas/authSchemas";
+import { api } from "../../api/axios";
+import { useSignupStore } from "../../stores/useSignupStore";
+import GeneralError from "../../components/feedback/GeneralError";
+
+interface LocationState {
+  email?: string;
+}
 
 function ForgotPassword() {
-  const [email, setEmail] = useState("");
+  const location = useLocation();
+  const state = (location.state || {}) as LocationState;
+  const [email, setEmail] = useState(state.email || "");
   const [error, setError] = useState("");
+  const [generalError, setGeneralError] = useState("");
+
   const [isLoading, setIsLoading] = useState(false);
+  const setOtpStepData = useSignupStore((s) => s.setOtpStepData);
 
   const navigate = useNavigate();
 
@@ -30,7 +42,7 @@ function ForgotPassword() {
     }
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
     const result = forgotPasswordSchema.safeParse({ email });
@@ -40,11 +52,26 @@ function ForgotPassword() {
     }
 
     setIsLoading(true);
+    setGeneralError("");
 
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      const response = await api.post("/auth/request-otp", {
+        email: email,
+        action: "password_reset",
+      });
+
+      const { otp_request_uuid } = response.data.data;
+      setOtpStepData(email, otp_request_uuid, undefined, "password_reset");
+
       navigate("/forgot-password/verify-email");
-    }, 2000);
+    } catch (err) {
+      const axiosError = err as { response?: { data?: { message?: string } } };
+      const message =
+        axiosError.response?.data?.message || "Failed to send reset code.";
+      setGeneralError(message);
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
@@ -54,10 +81,11 @@ function ForgotPassword() {
       linkLabel="Remember your password?"
       linkTo="/signin"
       linkName="Sign In"
-      buttonLabel="Send Reset Code"
+      buttonLabel="Continue"
       isLoading={isLoading}
       onSubmit={handleSubmit}
     >
+      <GeneralError message={generalError} />
       {/* Email */}
       <AuthInput
         label="Email address"

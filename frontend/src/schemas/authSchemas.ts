@@ -8,6 +8,7 @@ export const signupEmailSchema = z.object({
   email: z
     .string()
     .trim()
+    .toLowerCase()
     .min(1, "Email address is required")
     .email("Invalid email address"),
   password: z
@@ -24,6 +25,7 @@ export const signinEmailSchema = z.object({
   email: z
     .string()
     .trim()
+    .toLowerCase()
     .min(1, "Email address is required")
     .email("Invalid email address"),
   password: z.string().min(1, "Password is required"),

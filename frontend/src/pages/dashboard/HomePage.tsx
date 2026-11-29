@@ -1,66 +1,54 @@
 import { memo, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+
 import CompleteProfileModal from "../../components/modals/CompleteProfileModal";
-import { useUser } from "../../context/UserContext";
 import Header from "../../components/dashboard/Header";
 import BalanceCard from "../../components/dashboard/BalanceCard";
 import QuickActions from "../../components/dashboard/QuickActions";
 import RecentTransactions from "../../components/dashboard/RecentTransactions";
 import { useTransactions } from "../../context/TransactionsContext";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
 
 function HomePage() {
-  const { isLoadingUser } = useOutletContext<{ isLoadingUser: boolean }>();
-  const { user, patchUser } = useUser();
+  const { data: user, isLoading } = useCurrentUser();
   const { balance } = useTransactions();
-  const [hideAmount, setHideAmount] = useState(user?.hideAmount ?? false);
-  const [showCompleteProfile, setShowCompleteProfile] = useState(false);
+  const [hideAmount, setHideAmount] = useState(false);
+  const profileCompleted = user?.profileCompleted ?? false;
+  const [showCompleteProfile, setShowCompleteProfile] = useState(
+    profileCompleted ? false : true,
+  );
 
-  const profileComplete = user?.profileComplete ?? false;
-  const BvnVerified = user?.BvnVerified ?? false;
-  const firstName = user?.fullName?.split(" ")[0];
-  const profilePicture = user?.profilePicture || "";
+  const BvnVerified = user?.bvnVerified ?? false;
+  const firstName = user?.fullName?.split(" ")[0] ?? "User";
 
   function handleToggleHideAmount() {
-    const nextHideAmount = !hideAmount;
-    patchUser({ hideAmount: nextHideAmount });
-    setHideAmount(nextHideAmount);
-  }
-
-  function handleProfileComplete(data: { fullName: string; phone: string }) {
-    patchUser({
-      fullName: data.fullName,
-      phoneNumber: data.phone,
-      profileComplete: true,
-    });
-    setShowCompleteProfile(false);
+    setHideAmount(!hideAmount);
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 pt-20">
+    <div className="mx-auto w-full min-w-0 max-w-3xl space-y-6 pt-20">
       <Header
         firstName={firstName}
-        profileComplete={profileComplete}
-        profilePicture={profilePicture}
+        profileComplete={profileCompleted}
+        profilePicture=""
       />
       <BalanceCard
         balance={balance}
-        isLoading={isLoadingUser}
+        isLoading={isLoading}
         hideAmount={hideAmount}
         setHideAmount={handleToggleHideAmount}
-        showProfileBanner={!profileComplete}
+        showProfileBanner={!profileCompleted}
         BvnVerified={BvnVerified}
-        profileComplete={profileComplete}
+        profileComplete={profileCompleted}
         onBannerClick={() => setShowCompleteProfile(true)}
       />
 
-      <QuickActions profileComplete={profileComplete} />
+      <QuickActions profileComplete={profileCompleted} />
 
       <RecentTransactions hideAmount={hideAmount} />
 
       <CompleteProfileModal
         open={showCompleteProfile}
         onClose={() => setShowCompleteProfile(false)}
-        onComplete={handleProfileComplete}
       />
     </div>
   );

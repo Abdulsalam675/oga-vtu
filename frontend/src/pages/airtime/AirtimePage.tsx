@@ -5,13 +5,13 @@ import Button from "../../components/buttons/Button";
 import PhoneNetworkFields from "../../components/inputs/PhoneNetworkFields";
 import SelectOptionModal from "../../components/modals/SelectOptionModal";
 import AmountFields from "../../components/inputs/AmountFields.tsx";
-import { useUser } from "../../context/UserContext.tsx";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
 
 const MIN_AMOUNT = 50;
 
 function AirtimePage() {
   const navigate = useNavigate();
-  const { user } = useUser();
+  const { data: user } = useCurrentUser();
   const userPhoneNumber = user?.phoneNumber || "";
   const [phoneNumber, setPhoneNumber] = useState("");
   const [selectedNetworkId, setSelectedNetworkId] = useState("mtn");

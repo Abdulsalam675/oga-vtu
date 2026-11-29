@@ -2,8 +2,8 @@ import { memo } from "react";
 import { Icon } from "@iconify/react";
 import { useNavigate } from "react-router-dom";
 import { serviceIcons } from "../../constants/serviceIcons";
-import { useUser } from "../../context/UserContext";
 import toast from "react-hot-toast";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
 
 const services = [
   {
@@ -68,8 +68,8 @@ const services = [
 
 function ServicesPage() {
   const navigate = useNavigate();
-  const { user } = useUser();
-  const profileComplete = user?.profileComplete ?? false;
+  const { data: user } = useCurrentUser();
+  const profileComplete = user?.profileCompleted ?? false;
 
   function handleServiceClick(id: string, label: string, path: string) {
     if (!path) {

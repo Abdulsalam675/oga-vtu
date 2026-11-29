@@ -1,15 +1,14 @@
 import { memo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { Icon } from "@iconify/react";
 import SubPageLayout from "../../components/layout/SubPageLayout";
 import { createPinSchema } from "../../schemas/authSchemas";
-import { getUserData, updateUserData } from "../../utilities/userStorage";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
 import toast from "react-hot-toast";
 
 type FlowStep = "verify" | "create" | "confirm";
 
 function ChangePinPage() {
-  const navigate = useNavigate();
+  const { data: user } = useCurrentUser();
   const [step, setStep] = useState<FlowStep>("verify");
   const [pin, setPin] = useState("");
   const [firstPin, setFirstPin] = useState("");
@@ -58,16 +57,12 @@ function ChangePinPage() {
     if (!canSubmit) return;
 
     if (step === "verify") {
-      const user = getUserData();
-
-      if (user?.pin !== pin) {
-        triggerMismatchFeedback("Incorrect PIN");
+      if (!user) {
+        triggerMismatchFeedback("Unable to load your account");
         return;
       }
 
-      setPin("");
-      setError("");
-      setStep("create");
+      triggerMismatchFeedback("PIN changes are not available yet");
       return;
     }
 
@@ -90,9 +85,7 @@ function ChangePinPage() {
       return;
     }
 
-    updateUserData({ pin });
-    navigate(-1);
-    toast.success("PIN changed successfully");
+    toast.error("PIN changes are not available yet");
   }
 
   const titles: Record<FlowStep, string> = {
@@ -118,7 +111,6 @@ function ChangePinPage() {
           <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-gray-light">
             {subtitles[step]}
           </p>
-
           {/* PIN */}
           <div
             className={`mt-6 flex justify-center gap-3.5 ${

@@ -43,9 +43,9 @@ import TransferPage from "./pages/transfer/TransferPage";
 import TransferAmountPage from "./pages/transfer/TransferAmountPage";
 import TransferConfirmPage from "./pages/transfer/TransferConfirmPage";
 import TransferSuccessPage from "./pages/transfer/TransferSuccessPage";
-import { UserProvider } from "./context/UserContext";
 import BvnPage from "./pages/kyc/BvnPage";
 import BvnSuccessPage from "./pages/kyc/BvnSuccessPage";
+import ProtectedRoute from "./context/ProtectedRoute";
 
 function App() {
   const [isMobile, setIsMobile] = useState(window.innerWidth < 730);
@@ -82,64 +82,59 @@ function App() {
         />
         <Route path="/create-pin" element={<CreatePin />} />
 
-        <Route
-          path="/dashboard"
-          element={
-            <UserProvider>
-              <MainLayout />
-            </UserProvider>
-          }
-        >
-          <Route element={<DashboardWithNavLayout />}>
-            <Route index element={<HomePage />} />
-            <Route path="history" element={<HistoryPage />} />
+        <Route element={<ProtectedRoute />}>
+          <Route path="/dashboard" element={<MainLayout />}>
+            <Route element={<DashboardWithNavLayout />}>
+              <Route index element={<HomePage />} />
+              <Route path="history" element={<HistoryPage />} />
 
-            <Route path="services" element={<ServicesPage />} />
-            <Route path="profile" element={<ProfilePage />} />
+              <Route path="services" element={<ServicesPage />} />
+              <Route path="profile" element={<ProfilePage />} />
+            </Route>
+
+            <Route path="bvn" element={<BvnPage />} />
+            <Route path="bvn/success" element={<BvnSuccessPage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
+
+            <Route path="transfer" element={<TransferPage />} />
+            <Route path="transfer/amount" element={<TransferAmountPage />} />
+            <Route path="transfer/confirm" element={<TransferConfirmPage />} />
+            <Route path="transfer/success" element={<TransferSuccessPage />} />
+            <Route path="airtime" element={<AirtimePage />} />
+            <Route path="airtime/confirm" element={<AirtimeConfirmPage />} />
+            <Route path="airtime/success" element={<AirtimeSuccessPage />} />
+            <Route path="data" element={<DataPage />} />
+            <Route path="data/confirm" element={<DataConfirmPage />} />
+            <Route path="data/success" element={<DataSuccessPage />} />
+            <Route path="electricity" element={<ElectricityPage />} />
+            <Route
+              path="electricity/confirm"
+              element={<ElectricityConfirmPage />}
+            />
+            <Route
+              path="electricity/success"
+              element={<ElectricitySuccessPage />}
+            />
+            <Route path="cable-tv" element={<CableTvPage />} />
+            <Route path="cable-tv/confirm" element={<CableTvConfirmPage />} />
+            <Route path="cable-tv/success" element={<CableTvSuccessPage />} />
+            <Route
+              path="transaction-details"
+              element={<TransactionDetailsPage />}
+            />
+            <Route path="more-services" element={<ServicesPage />} />
+            <Route path="profile/personal" element={<PersonalInfoPage />} />
+            <Route path="profile/security" element={<SecurityPage />} />
+            <Route path="profile/support" element={<SupportPage />} />
+            <Route
+              path="profile/security/change-password"
+              element={<ChangePasswordPage />}
+            />
+            <Route
+              path="profile/security/change-pin"
+              element={<ChangePinPage />}
+            />
           </Route>
-
-          <Route path="bvn" element={<BvnPage />} />
-          <Route path="bvn/success" element={<BvnSuccessPage />} />
-          <Route path="notifications" element={<NotificationsPage />} />
-
-          <Route path="transfer" element={<TransferPage />} />
-          <Route path="transfer/amount" element={<TransferAmountPage />} />
-          <Route path="transfer/confirm" element={<TransferConfirmPage />} />
-          <Route path="transfer/success" element={<TransferSuccessPage />} />
-          <Route path="airtime" element={<AirtimePage />} />
-          <Route path="airtime/confirm" element={<AirtimeConfirmPage />} />
-          <Route path="airtime/success" element={<AirtimeSuccessPage />} />
-          <Route path="data" element={<DataPage />} />
-          <Route path="data/confirm" element={<DataConfirmPage />} />
-          <Route path="data/success" element={<DataSuccessPage />} />
-          <Route path="electricity" element={<ElectricityPage />} />
-          <Route
-            path="electricity/confirm"
-            element={<ElectricityConfirmPage />}
-          />
-          <Route
-            path="electricity/success"
-            element={<ElectricitySuccessPage />}
-          />
-          <Route path="cable-tv" element={<CableTvPage />} />
-          <Route path="cable-tv/confirm" element={<CableTvConfirmPage />} />
-          <Route path="cable-tv/success" element={<CableTvSuccessPage />} />
-          <Route
-            path="transaction-details"
-            element={<TransactionDetailsPage />}
-          />
-          <Route path="more-services" element={<ServicesPage />} />
-          <Route path="profile/personal" element={<PersonalInfoPage />} />
-          <Route path="profile/security" element={<SecurityPage />} />
-          <Route path="profile/support" element={<SupportPage />} />
-          <Route
-            path="profile/security/change-password"
-            element={<ChangePasswordPage />}
-          />
-          <Route
-            path="profile/security/change-pin"
-            element={<ChangePinPage />}
-          />
         </Route>
       </Routes>
 

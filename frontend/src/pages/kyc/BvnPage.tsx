@@ -3,12 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { Icon } from "@iconify/react";
 import SubPageLayout from "../../components/layout/SubPageLayout";
 import Button from "../../components/buttons/Button";
-import { useUser } from "../../context/UserContext";
 import { bvnSchema } from "../../schemas/authSchemas";
 
 function BvnPage() {
   const navigate = useNavigate();
-  const { patchUser } = useUser();
 
   const [formData, setFormData] = useState({ bvn: "", dateOfBirth: "" });
   const [errors, setErrors] = useState({ bvn: "", dateOfBirth: "" });
@@ -45,7 +43,6 @@ function BvnPage() {
     setIsLoading(true);
 
     setTimeout(() => {
-      patchUser({ BvnVerified: true });
       setIsLoading(false);
       navigate("/dashboard/bvn/success", { replace: true });
     }, 1500);

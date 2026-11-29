@@ -4,7 +4,7 @@ import { Icon } from "@iconify/react";
 type AvatarSize = "sm" | "md" | "lg" | "xl";
 
 interface AvatarProps {
-  name?: string;
+  name?: string | null;
   profilePicture?: string;
   size?: AvatarSize;
   editable?: boolean;

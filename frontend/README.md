@@ -24,6 +24,15 @@ npm install
 npm run dev
 ```
 
+## Session configuration
+
+Set `VITE_API_URL` to the backend API URL for each frontend environment. On the
+backend, set `FRONTEND_ORIGINS` to the exact frontend origin or a comma-separated
+list of exact origins (for example, `https://app.example.com`). Production
+origins must use HTTPS. The refresh cookie is `HttpOnly`, `Secure`, and
+`SameSite=None` in production so credentialed requests can restore sessions
+when the frontend and API are on separate origins.
+
 ## Status
 
 Auth UI pages complete. Backend integration coming soon.

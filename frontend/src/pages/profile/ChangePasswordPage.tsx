@@ -1,14 +1,13 @@
 import { memo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import SubPageLayout from "../../components/layout/SubPageLayout";
 import AuthInput from "../../components/inputs/AuthInput";
 import Button from "../../components/buttons/Button";
 import { resetPasswordSchema } from "../../schemas/authSchemas";
-import { getUserData, updateUserData } from "../../utilities/userStorage";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
 import toast from "react-hot-toast";
 
 function ChangePasswordPage() {
-  const navigate = useNavigate();
+  const { data: user } = useCurrentUser();
 
   const [formData, setFormData] = useState({
     currentPassword: "",
@@ -38,20 +37,18 @@ function ChangePasswordPage() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    const storedUser = getUserData();
+    if (!user) {
+      setErrors((prev) => ({
+        ...prev,
+        currentPassword: "Unable to load your account",
+      }));
+      return;
+    }
 
     if (!formData.currentPassword) {
       setErrors((prev) => ({
         ...prev,
         currentPassword: "Current password is required",
-      }));
-      return;
-    }
-
-    if (storedUser?.password !== formData.currentPassword) {
-      setErrors((prev) => ({
-        ...prev,
-        currentPassword: "Current password is incorrect",
       }));
       return;
     }
@@ -80,12 +77,9 @@ function ChangePasswordPage() {
     }
 
     setIsLoading(true);
-
-    setTimeout(() => {
-      updateUserData({ password: formData.newPassword });
+    window.setTimeout(() => {
       setIsLoading(false);
-      navigate(-1);
-      toast.success("Password changed successfully");
+      toast.error("Password changes are not available yet");
     }, 1500);
   }
 

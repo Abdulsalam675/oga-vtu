@@ -1,28 +1,20 @@
-import { memo, useEffect, useState } from "react";
+import { memo } from "react";
 import { Navigate, Outlet } from "react-router-dom";
-import { useUser } from "../../context/UserContext";
 import { TransactionsProvider } from "../../context/TransactionsContext";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
 
 function MainLayout() {
-  const { user } = useUser();
-  const [isLoadingUser, setIsLoadingUser] = useState(true);
+  const { data: user, isLoading } = useCurrentUser();
 
-  useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      setIsLoadingUser(false);
-    }, 2000);
-    return () => window.clearTimeout(timeoutId);
-  }, []);
-
-  if (!user?.isLoggedIn) {
+  if (!isLoading && !user) {
     return <Navigate to="/signin" replace />;
   }
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-gray-extra-light text-gray-dark antialiased">
-      <TransactionsProvider isLoading={isLoadingUser}>
-        <main className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
-          <Outlet context={{ isLoadingUser }} />
+    <div className="flex h-svh w-full min-w-0 flex-col overflow-hidden bg-gray-extra-light text-gray-dark antialiased">
+      <TransactionsProvider isLoading={isLoading}>
+        <main className="min-h-0 min-w-0 w-full max-w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-3 py-4 sm:px-4 sm:py-5">
+          <Outlet context={{ isLoadingUser: isLoading }} />
         </main>
       </TransactionsProvider>
     </div>

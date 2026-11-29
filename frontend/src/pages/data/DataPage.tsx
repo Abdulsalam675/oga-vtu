@@ -4,7 +4,7 @@ import SubPageLayout from "../../components/layout/SubPageLayout";
 import PhoneNetworkFields from "../../components/inputs/PhoneNetworkFields";
 import SelectOptionModal from "../../components/modals/SelectOptionModal";
 import PlanCard from "../../components/transactions/PlanCard";
-import { useUser } from "../../context/UserContext";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
 
 type PlanCategory = "Hot deals" | "Daily" | "Weekly" | "Monthly";
 
@@ -129,7 +129,7 @@ const mockPlans: DataPlan[] = [
 
 function DataPage() {
   const navigate = useNavigate();
-  const { user } = useUser();
+  const { data: user } = useCurrentUser();
   const userPhoneNumber = user?.phoneNumber || "";
 
   const [phoneNumber, setPhoneNumber] = useState("");

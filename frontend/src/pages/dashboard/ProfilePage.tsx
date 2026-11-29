@@ -1,22 +1,25 @@
 import { memo, useState } from "react";
 import { Icon } from "@iconify/react";
 import { useNavigate } from "react-router-dom";
-import { useUser } from "../../context/UserContext";
 import Avatar from "../../components/dashboard/Avatar";
 import CompleteProfileModal from "../../components/modals/CompleteProfileModal";
-import { updateUserData } from "../../utilities/userStorage";
 import toast from "react-hot-toast";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
+import { api } from "../../api/axios";
+import { clearAccessToken } from "../../stores/authToken";
+import { useQueryClient } from "@tanstack/react-query";
 
 function ProfilePage() {
+  const { data: user } = useCurrentUser();
   const navigate = useNavigate();
-  const { user, patchUser, setUser } = useUser();
+  const queryClient = useQueryClient();
   const [showCompleteProfile, setShowCompleteProfile] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const displayName = user?.fullName?.trim() || "Complete your profile";
   const phone = user?.phoneNumber || "—";
   const fullName = user?.fullName;
-  const profilePicture = user?.profilePicture;
-  const profileComplete = user?.profileComplete ?? false;
+  const profileComplete = user?.profileCompleted ?? false;
 
   const menuItems = [
     {
@@ -76,19 +79,24 @@ function ProfilePage() {
         break;
     }
   }
-  function handleProfileComplete(data: { fullName: string; phone: string }) {
-    patchUser({
-      fullName: data.fullName,
-      phoneNumber: data.phone,
-      profileComplete: true,
-    });
-    setShowCompleteProfile(false);
-  }
+  // function handleProfileComplete(data: { fullName: string; phone: string }) {
+  //   ;
+  // }
 
-  function handleLogout() {
-    updateUserData({ isLoggedIn: false });
-    setUser(null);
-    navigate("/signin");
+  async function handleLogout() {
+    if (isLoggingOut) return;
+
+    setIsLoggingOut(true);
+    try {
+      await api.post("/user/logout");
+      clearAccessToken();
+      queryClient.clear();
+      navigate("/signin", { replace: true });
+    } catch {
+      toast.error("Unable to log out. Please try again.");
+    } finally {
+      setIsLoggingOut(false);
+    }
   }
 
   return (
@@ -104,7 +112,7 @@ function ProfilePage() {
             onClick={() => handleMenuItemClick("personal")}
             className="cursor-pointer"
           >
-            <Avatar size="lg" name={fullName} profilePicture={profilePicture} />
+            <Avatar size="lg" name={fullName} profilePicture="" />
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-lg font-extrabold text-gray-dark">
@@ -152,6 +160,7 @@ function ProfilePage() {
       <button
         type="button"
         onClick={handleLogout}
+        disabled={isLoggingOut}
         className="flex w-full text-error cursor-pointer items-center gap-3.5 rounded-xl bg-white px-4 py-4 text-left transition-colors active:bg-gray-lightest"
       >
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-transparent">
@@ -163,7 +172,6 @@ function ProfilePage() {
       <CompleteProfileModal
         open={showCompleteProfile}
         onClose={() => setShowCompleteProfile(false)}
-        onComplete={handleProfileComplete}
       />
     </div>
   );

@@ -7,7 +7,10 @@ function DashboardWithNavLayout() {
 
   return (
     <div className="flex min-h-full flex-col">
-      <div className="flex-1 pb-20">
+      <div
+        className="min-w-0 flex-1"
+        style={{ paddingBottom: "calc(4rem + env(safe-area-inset-bottom))" }}
+      >
         <Outlet context={context} />
       </div>
       <BottomNav />

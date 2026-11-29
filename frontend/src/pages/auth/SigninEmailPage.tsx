@@ -1,17 +1,23 @@
 import { memo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Icon } from "@iconify/react";
+import { useNavigate } from "react-router-dom";
 import AuthFormLayout from "../../components/layout/AuthFormLayout";
 import AuthInput from "../../components/inputs/AuthInput";
 import { signinEmailSchema } from "../../schemas/authSchemas";
-import { getUserData, updateUserData } from "../../utilities/userStorage";
+import { useQueryClient } from "@tanstack/react-query";
+import { api } from "../../api/axios";
+import { setAccessToken } from "../../stores/authToken";
+import GeneralError from "../../components/feedback/GeneralError";
 
 function SignInEmail() {
   const [formData, setFormData] = useState({ email: "", password: "" });
-  const [errors, setErrors] = useState({ email: "", password: "" });
+  const [errors, setErrors] = useState({
+    email: "",
+    password: "",
+  });
   const [generalError, setGeneralError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const { name, value } = e.target;
@@ -40,7 +46,7 @@ function SignInEmail() {
     }
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setGeneralError("");
 
@@ -55,23 +61,27 @@ function SignInEmail() {
     }
 
     setIsLoading(true);
+    try {
+      const response = await api.post("/auth/login", {
+        email: formData.email,
+        password: formData.password,
+      });
 
-    setTimeout(() => {
-      const storedUser = getUserData();
+      const { accessToken, user } = response.data.data;
 
-      if (
-        storedUser &&
-        storedUser.email === formData.email &&
-        storedUser.password === formData.password
-      ) {
-        updateUserData({ isLoggedIn: true });
-        navigate("/dashboard", { replace: true });
-      } else {
-        setGeneralError("Invalid Email or Password");
-      }
+      setAccessToken(accessToken);
+      queryClient.setQueryData(["currentUser"], user);
 
+      navigate("/dashboard", {
+        replace: true,
+      });
+    } catch (err) {
+      const axiosError = err as { response?: { data?: { message?: string } } };
+      const message = axiosError.response?.data?.message || "Failed to login.";
+      setGeneralError(message);
+    } finally {
       setIsLoading(false);
-    }, 1500);
+    }
   }
 
   return (
@@ -85,12 +95,7 @@ function SignInEmail() {
       isLoading={isLoading}
       onSubmit={handleSubmit}
     >
-      {generalError && (
-        <div className="mb-4 flex items-center gap-3 rounded-xl bg-error/10 p-3.5">
-          <Icon icon="solar:danger-bold" className="h-5 w-5 text-error" />
-          <p className="text-sm font-medium text-error">{generalError}</p>
-        </div>
-      )}
+      <GeneralError message={generalError} />
       {/* Email */}
       <AuthInput
         label="Email address"
@@ -118,12 +123,16 @@ function SignInEmail() {
       />
 
       <p className="text-right">
-        <Link
-          to="/forgot-password"
+        <span
+          onClick={() =>
+            navigate("/forgot-password", {
+              state: { email: formData.email },
+            })
+          }
           className="text-sm hover:underline underline-offset-3 text-primary"
         >
           Forgot password?
-        </Link>
+        </span>
       </p>
     </AuthFormLayout>
   );

@@ -1,8 +1,11 @@
-import { memo, useState } from "react";
+import { memo, useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Icon } from "@iconify/react";
 import { createPinSchema } from "../../schemas/authSchemas";
-import { updateUserData } from "../../utilities/userStorage";
+import { api } from "../../api/axios";
+import { useSignupStore } from "../../stores/useSignupStore";
+import { setAccessToken } from "../../stores/authToken";
+import { useQueryClient } from "@tanstack/react-query";
 
 type FlowStep = "create" | "confirm";
 
@@ -12,25 +15,42 @@ function CreatePin() {
   const [firstPin, setFirstPin] = useState("");
   const [error, setError] = useState("");
   const [isShaking, setIsShaking] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const accountCreated = useRef(false);
+
   const navigate = useNavigate();
-  const canSubmit = pin.length === 4;
+  const queryClient = useQueryClient();
+
+  const userEmail = useSignupStore((s) => s.email);
+  const userPassword = useSignupStore((s) => s.password);
+  const verifiedEmailUuid = useSignupStore((s) => s.verifiedEmailUuid);
+  const resetAuthFlow = useSignupStore((s) => s.resetAuthFlow);
+
+  const canSubmit = pin.length === 4 && !isLoading;
+
+  useEffect(() => {
+    if (
+      !accountCreated.current &&
+      (!userEmail || !userPassword || !verifiedEmailUuid)
+    ) {
+      navigate("/signup", { replace: true });
+    }
+  }, [userEmail, userPassword, verifiedEmailUuid, navigate]);
 
   function handleNumberClick(number: string) {
-    if (pin.length >= 4) return;
-    setPin((prev) => {
-      return prev + number;
-    });
+    if (pin.length >= 4 || isLoading) return;
+    setPin((prev) => prev + number);
     setError("");
   }
 
   function handleBackspace() {
-    setPin((prev) => {
-      return prev.slice(0, -1);
-    });
+    if (isLoading) return;
+    setPin((prev) => prev.slice(0, -1));
     setError("");
   }
 
   function handleLeftAction() {
+    if (isLoading) return;
     if (pin.length > 0) {
       handleBackspace();
       return;
@@ -54,7 +74,7 @@ function CreatePin() {
     }, 500);
   }
 
-  function handleRightAction() {
+  async function handleRightAction() {
     if (!canSubmit) return;
 
     if (step === "create") {
@@ -78,9 +98,33 @@ function CreatePin() {
       return;
     }
 
-    updateUserData({ pin: pin, isLoggedIn: true });
+    setIsLoading(true);
+    try {
+      const response = await api.post("/auth/signup", {
+        email: userEmail,
+        password: userPassword,
+        pin: pin,
+        verified_email_uuid: verifiedEmailUuid,
+      });
 
-    navigate("/dashboard", { replace: true });
+      const { accessToken, user } = response.data.data;
+
+      setAccessToken(accessToken);
+      queryClient.setQueryData(["currentUser"], user);
+
+      accountCreated.current = true;
+      navigate("/dashboard", {
+        replace: true,
+      });
+      resetAuthFlow();
+    } catch (err) {
+      const axiosError = err as { response?: { data?: { message?: string } } };
+      const message =
+        axiosError.response?.data?.message || "Failed to create account.";
+      triggerMismatchFeedback(message);
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
@@ -98,26 +142,24 @@ function CreatePin() {
               ? "Your 4-digit PIN secures your wallet, payouts, and utility transactions."
               : "Re-type your 4-digit PIN to ensure it matches perfectly."}
           </p>
-          {/* PIN */}
+
           <div
             className={`mt-6 flex justify-center gap-3.5 ${
               isShaking ? "shake" : ""
             }`}
           >
-            {[0, 1, 2, 3].map((index) => {
-              return (
-                <div
-                  key={index}
-                  className={`h-3.5 w-3.5 rounded-full border transition-all duration-200 ${
-                    index < pin.length
-                      ? error
-                        ? "border-error bg-error"
-                        : "border-primary bg-primary scale-110"
-                      : "border-transparent bg-gray-lighter"
-                  }`}
-                />
-              );
-            })}
+            {[0, 1, 2, 3].map((index) => (
+              <div
+                key={index}
+                className={`h-3.5 w-3.5 rounded-full border transition-all duration-200 ${
+                  index < pin.length
+                    ? error
+                      ? "border-error bg-error"
+                      : "border-primary bg-primary scale-110"
+                    : "border-transparent bg-gray-lighter"
+                }`}
+              />
+            ))}
           </div>
 
           {error ? (
@@ -139,25 +181,21 @@ function CreatePin() {
         <div className="flex-1" />
 
         <div className="mx-auto grid w-full max-w-[330px] shrink-0 grid-cols-3 gap-x-5 gap-y-4 px-2">
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => {
-            return (
-              <button
-                key={num}
-                type="button"
-                onClick={() => {
-                  handleNumberClick(num.toString());
-                }}
-                aria-label={"Enter " + num}
-                className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gray-extra-light text-2xl font-bold text-gray-dark transition-colors hover:bg-gray-lightest cursor-pointer"
-              >
-                {num}
-              </button>
-            );
-          })}
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
+            <button
+              key={num}
+              type="button"
+              onClick={() => handleNumberClick(num.toString())}
+              aria-label={"Enter " + num}
+              className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gray-extra-light text-2xl font-bold text-gray-dark transition-colors hover:bg-gray-lightest cursor-pointer"
+            >
+              {num}
+            </button>
+          ))}
           <button
             type="button"
             onClick={handleLeftAction}
-            disabled={step === "create" && pin.length === 0}
+            disabled={(step === "create" && pin.length === 0) || isLoading}
             aria-label={
               pin.length > 0
                 ? "Delete last digit"
@@ -179,9 +217,7 @@ function CreatePin() {
 
           <button
             type="button"
-            onClick={() => {
-              handleNumberClick("0");
-            }}
+            onClick={() => handleNumberClick("0")}
             aria-label="Enter 0"
             className="mx-auto cursor-pointer flex h-16 w-16 items-center justify-center rounded-2xl bg-gray-extra-light text-2xl font-bold text-gray-dark transition-colors active:bg-gray-lightest"
           >
@@ -200,7 +236,11 @@ function CreatePin() {
                 : "pointer-events-none bg-gray-light opacity-40 shadow-none cursor-not-allowed ")
             }
           >
-            <Icon icon="solar:arrow-right-linear" className="h-7 w-7" />
+            {isLoading ? (
+              <Icon icon="line-md:loading-twotone-loop" className="h-7 w-7" />
+            ) : (
+              <Icon icon="solar:arrow-right-linear" className="h-7 w-7" />
+            )}
           </button>
         </div>
       </section>

@@ -10,7 +10,9 @@ import {
 import { useLocation, useNavigate } from "react-router-dom";
 import AuthFormLayout from "../../components/layout/AuthFormLayout";
 import { verifyEmailSchema } from "../../schemas/authSchemas";
-import { updateUserData } from "../../utilities/userStorage";
+import { api } from "../../api/axios";
+import { useSignupStore } from "../../stores/useSignupStore";
+
 interface CodeInputProps {
   onChange: (value: string) => void;
   hasError: boolean;
@@ -149,12 +151,29 @@ function VerifyEmail() {
   const [isLoading, setIsLoading] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
   const [timer, setTimer] = useState(60);
+  const userEmail = useSignupStore((s) => s.email);
+  const userPassword = useSignupStore((s) => s.password);
+  const authAction = useSignupStore((s) => s.action);
+  const otpRequestUuid = useSignupStore((s) => s.otpRequestUuid);
+  const setOtpRequestUuid = useSignupStore((s) => s.setOtpRequestUuid);
+  const setVerifiedEmailUuid = useSignupStore((s) => s.setVerifiedEmailUuid);
+  const { pathname } = useLocation();
   const navigate = useNavigate();
-  const location = useLocation();
-  const userEmail = "abdulsalamumoru247@gmail.com";
-  const isPasswordReset = location.pathname.startsWith(
-    "/forgot-password/verify-email",
-  );
+
+  const isPasswordReset =
+    authAction === "password_reset" ||
+    pathname.startsWith("/forgot-password/verify-email");
+  const actionType = isPasswordReset ? "password_reset" : "signup";
+
+  // Redirect if required user data is missing
+  useEffect(() => {
+    if (!userEmail || !otpRequestUuid || (!isPasswordReset && !userPassword)) {
+      navigate(isPasswordReset ? "/forgot-password" : "/signup", {
+        replace: true,
+      });
+    }
+  }, [userEmail, userPassword, otpRequestUuid, isPasswordReset, navigate]);
+
   useEffect(() => {
     if (timer <= 0) return;
 
@@ -186,9 +205,10 @@ function VerifyEmail() {
     }, 500);
   }
 
-  function validateOtp(otpValue: string) {
-    const result = verifyEmailSchema.safeParse({ otp: otpValue });
+  async function validateOtp(otpValue: string) {
+    if (isLoading) return;
 
+    const result = verifyEmailSchema.safeParse({ otp: otpValue });
     if (!result.success) {
       const errorMessage =
         result.error.issues[0]?.message || "Invalid verification code";
@@ -197,22 +217,48 @@ function VerifyEmail() {
     }
 
     setIsLoading(true);
-    setTimeout(() => {
-      updateUserData({ emailVerified: true });
+    try {
+      const response = await api.post("/auth/verify-otp", {
+        otp: otpValue,
+        otp_request_uuid: otpRequestUuid,
+        action: actionType,
+      });
 
+      const { verified_email_uuid } = response.data.data;
+      setVerifiedEmailUuid(verified_email_uuid);
       navigate(
         isPasswordReset ? "/forgot-password/reset-password" : "/create-pin",
       );
-    }, 2000);
+    } catch (err) {
+      const axiosError = err as { response?: { data?: { message?: string } } };
+      const message =
+        axiosError.response?.data?.message || "Invalid or expired OTP code";
+      triggerInvalidFeedback(message);
+    } finally {
+      setIsLoading(false);
+    }
   }
 
-  function handleResendOtp() {
+  async function handleResendOtp() {
     setTimer(60);
     setOtp("");
     setError("");
     setIsShaking(false);
-    // TODO: Connect OTP resend to the backend.
-    console.log("Resend OTP");
+
+    try {
+      const response = await api.post("/auth/request-otp", {
+        email: userEmail,
+        action: actionType,
+      });
+
+      const { otp_request_uuid } = response.data.data;
+      setOtpRequestUuid(otp_request_uuid);
+    } catch (err) {
+      const axiosError = err as { response?: { data?: { message?: string } } };
+      setError(
+        axiosError.response?.data?.message || "Failed to resend OTP code.",
+      );
+    }
   }
 
   function handleSubmit(e: React.FormEvent) {

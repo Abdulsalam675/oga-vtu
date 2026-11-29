@@ -1,8 +1,13 @@
-import { useState, memo } from "react";
+import { useState, memo, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
+import toast from "react-hot-toast";
 import AuthFormLayout from "../../components/layout/AuthFormLayout";
 import AuthInput from "../../components/inputs/AuthInput";
+import GeneralError from "../../components/feedback/GeneralError";
 import { resetPasswordSchema } from "../../schemas/authSchemas";
+import { api } from "../../api/axios";
+import { useSignupStore } from "../../stores/useSignupStore";
 
 function ResetPassword() {
   const [formData, setFormData] = useState({
@@ -15,13 +20,24 @@ function ResetPassword() {
     confirmPassword: "",
   });
   const [isLoading, setIsLoading] = useState(false);
+  const [generalError, setGeneralError] = useState("");
+  const resetCompleted = useRef(false);
   const navigate = useNavigate();
+  const verifiedEmailUuid = useSignupStore((state) => state.verifiedEmailUuid);
+  const resetAuthFlow = useSignupStore((state) => state.resetAuthFlow);
+
+  useEffect(() => {
+    if (!resetCompleted.current && !verifiedEmailUuid) {
+      navigate("/forgot-password", { replace: true });
+    }
+  }, [verifiedEmailUuid, navigate]);
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const { name, value } = e.target;
 
     setFormData((prev) => ({ ...prev, [name]: value }));
     setErrors((prev) => ({ ...prev, [name]: "" }));
+    setGeneralError("");
   }
 
   function handleBlur(e: React.FocusEvent<HTMLInputElement>) {
@@ -46,8 +62,9 @@ function ResetPassword() {
     }
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isLoading || !verifiedEmailUuid) return;
 
     const finalCheck = resetPasswordSchema.safeParse(formData);
 
@@ -61,9 +78,27 @@ function ResetPassword() {
     }
 
     setIsLoading(true);
-    setTimeout(() => {
-      navigate("/signin", { replace: true });
-    }, 2000);
+    setGeneralError("");
+    try {
+      await api.post("/auth/reset-password", {
+        password: finalCheck.data.newPassword,
+        verified_email_uuid: verifiedEmailUuid,
+      });
+
+      resetCompleted.current = true;
+      navigate("/signin-email", { replace: true });
+      resetAuthFlow();
+      toast.success("Password reset successfully. Please sign in.");
+    } catch (error: unknown) {
+      const message = axios.isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message
+        : undefined;
+      setGeneralError(
+        message || "Unable to reset your password. Please try again.",
+      );
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
@@ -75,6 +110,8 @@ function ResetPassword() {
       isLoading={isLoading}
       onSubmit={handleSubmit}
     >
+      <GeneralError message={generalError} />
+
       {/* New password */}
       <AuthInput
         icon="solar:lock-password-linear"

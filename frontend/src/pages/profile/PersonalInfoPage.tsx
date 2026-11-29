@@ -1,21 +1,20 @@
 import { memo, useRef, useState } from "react";
 import { Icon } from "@iconify/react";
-import { useUser } from "../../context/UserContext";
 import { fullNameSchema, phoneNumberSchema } from "../../schemas/authSchemas";
 import AuthInput from "../../components/inputs/AuthInput";
 import Avatar from "../../components/dashboard/Avatar";
 import Button from "../../components/buttons/Button";
 import SubPageLayout from "../../components/layout/SubPageLayout";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
 import toast from "react-hot-toast";
 
 function PersonalInfoPage() {
-  const { user, patchUser } = useUser();
+  const { data: user } = useCurrentUser();
   const fileRef = useRef<HTMLInputElement>(null);
-
   const [fullName, setFullName] = useState(user?.fullName || "");
   const [phone, setPhone] = useState(user?.phoneNumber || "");
   const email = user?.email || "";
-  const isBvnVerified = user?.BvnVerified || false;
+  const isBvnVerified = user?.bvnVerified || false;
 
   const [errors, setErrors] = useState({ fullName: "", phone: "" });
   const [isLoading, setIsLoading] = useState(false);
@@ -30,15 +29,9 @@ function PersonalInfoPage() {
   }
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const base64String = event.target?.result as string;
-      patchUser({ profilePicture: base64String });
-    };
-    reader.readAsDataURL(file);
+    if (!e.target.files?.[0]) return;
+    toast.error("Profile picture updates are not available yet");
+    e.target.value = "";
   }
 
   function handleFullNameChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -70,17 +63,9 @@ function PersonalInfoPage() {
     }
 
     setIsLoading(true);
-
-    setTimeout(() => {
-      patchUser({
-        fullName: fullName.trim(),
-        phoneNumber: phone.trim(),
-        profileComplete: true,
-      });
-
+    window.setTimeout(() => {
       setIsLoading(false);
-      setSaved(true);
-      toast.success("Profile updated successfully");
+      toast.error("Profile updates are not available yet");
     }, 1500);
   }
 
@@ -89,7 +74,7 @@ function PersonalInfoPage() {
       <div className="mb-8 flex justify-center">
         <Avatar
           name={fullName}
-          profilePicture={user?.profilePicture}
+          profilePicture=""
           size="xl"
           editable
           onEditClick={handleAvatarClick}
@@ -147,15 +132,6 @@ function PersonalInfoPage() {
             readOnly
             onChange={() => {}}
           />
-          {!isBvnVerified && (
-            <p className="mt-1.5 flex items-center gap-1 pl-3 text-xs text-gray-light">
-              <Icon
-                icon="solar:lock-keyhole-minimalistic-linear"
-                className="h-3.5 w-3.5"
-              />
-              Email can't be changed here
-            </p>
-          )}
         </div>
       </div>
       {isBvnVerified ? (
