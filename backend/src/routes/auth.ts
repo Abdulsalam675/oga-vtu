@@ -14,6 +14,17 @@ import { createOtp, verifyOtp } from "../services/otp.js";
 import { sendOTPEmail } from "../services/email.js";
 import { generateUserSession } from "../services/auth.js";
 import { toPublicUser } from "../utils/user.js";
+import {
+  clearRefreshCookieOptions,
+  refreshCookieOptions,
+} from "../config/refreshCookie.js";
+import {
+  loginLimiter,
+  refreshLimiter,
+  requestOtpLimiter,
+  signupLimiter,
+  verifyOtpLimiter,
+} from "../middleware/rateLimiter.js";
 
 const authRoutes = Router();
 
@@ -96,7 +107,7 @@ authRoutes.post("/check-phone", async (req, res) => {
 });
 
 // request OTP route
-authRoutes.post("/request-otp", async (req, res) => {
+authRoutes.post("/request-otp", requestOtpLimiter, async (req, res) => {
   const result = requestOtpSchema.safeParse(req.body);
   if (!result.success) {
     return res.status(400).json({
@@ -124,7 +135,7 @@ authRoutes.post("/request-otp", async (req, res) => {
 });
 
 // verify OTP route
-authRoutes.post("/verify-otp", async (req, res) => {
+authRoutes.post("/verify-otp", verifyOtpLimiter, async (req, res) => {
   const result = verifyOtpSchema.safeParse(req.body);
   if (!result.success) {
     return res.status(400).json({
@@ -169,7 +180,7 @@ authRoutes.post("/verify-otp", async (req, res) => {
 });
 
 // signup route
-authRoutes.post("/signup", async (req, res) => {
+authRoutes.post("/signup", signupLimiter, async (req, res) => {
   const result = signupSchema.safeParse(req.body);
   if (!result.success) {
     return res.status(400).json({
@@ -208,12 +219,7 @@ authRoutes.post("/signup", async (req, res) => {
 
     const { accessToken, refreshToken } = await generateUserSession(user.id);
 
-    res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    });
+    res.cookie("refreshToken", refreshToken, refreshCookieOptions);
 
     return res.status(201).json({
       status: true,
@@ -238,7 +244,7 @@ authRoutes.post("/signup", async (req, res) => {
 });
 
 // Login route
-authRoutes.post("/login", async (req, res) => {
+authRoutes.post("/login", loginLimiter, async (req, res) => {
   const result = loginSchema.safeParse(req.body);
   if (!result.success) {
     return res.status(400).json({
@@ -273,12 +279,7 @@ authRoutes.post("/login", async (req, res) => {
 
     const { accessToken, refreshToken } = await generateUserSession(user.id);
 
-    res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    });
+    res.cookie("refreshToken", refreshToken, refreshCookieOptions);
 
     return res.status(200).json({
       status: true,
@@ -293,7 +294,8 @@ authRoutes.post("/login", async (req, res) => {
   }
 });
 
-authRoutes.post("/refresh", async (req, res) => {
+// Refresh token route
+authRoutes.post("/refresh", refreshLimiter, async (req, res) => {
   const rawToken = req.cookies.refreshToken;
   if (!rawToken) {
     return res.status(401).json({ status: false, message: "No refresh token" });
@@ -318,12 +320,7 @@ authRoutes.post("/refresh", async (req, res) => {
       row.user_id,
     );
 
-    res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-    });
+    res.cookie("refreshToken", refreshToken, refreshCookieOptions);
 
     return res.status(200).json({
       status: true,
@@ -350,7 +347,6 @@ authRoutes.post("/reset-password", async (req, res) => {
   }
 
   const { password, verified_email_uuid } = result.data;
-  const hashedPassword = await hashValue(password);
   const hashedUUID = hashString(verified_email_uuid);
 
   const client = await pool.connect();
@@ -371,12 +367,12 @@ authRoutes.post("/reset-password", async (req, res) => {
       });
     }
 
-    const updated = await client.query(
-      `UPDATE users SET password_hash = $1 WHERE email = $2 RETURNING id`,
-      [hashedPassword, verifiedRow.email],
+    const userResult = await client.query(
+      `SELECT id, password_hash FROM users WHERE email = $1 FOR UPDATE`,
+      [verifiedRow.email],
     );
+    const user = userResult.rows[0];
 
-    const user = updated.rows[0];
     if (!user) {
       await client.query("ROLLBACK");
       return res.status(400).json({
@@ -385,15 +381,34 @@ authRoutes.post("/reset-password", async (req, res) => {
       });
     }
 
+    if (await compareValues(password, user.password_hash)) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({
+        status: false,
+        message: "Choose a password different from your current password.",
+      });
+    }
+
+    const hashedPassword = await hashValue(password);
+    const updated = await client.query(
+      `UPDATE users SET password_hash = $1 WHERE id = $2 RETURNING id`,
+      [hashedPassword, user.id],
+    );
+
+    const updatedUser = updated.rows[0];
+    if (!updatedUser) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({
+        status: false,
+        message: "Invalid or expired verification.",
+      });
+    }
+
     await client.query(`DELETE FROM refresh_tokens WHERE user_id = $1`, [
-      user.id,
+      updatedUser.id,
     ]);
 
-    res.clearCookie("refreshToken", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-    });
+    res.clearCookie("refreshToken", clearRefreshCookieOptions);
 
     await client.query("COMMIT");
     return res

@@ -3,6 +3,8 @@ import { authMiddleware } from "../middleware/authMiddleware.js";
 import { completeProfileSchema } from "../../schemas/authSchema.js";
 import { pool } from "../config/db.js";
 import { toPublicUser } from "../utils/user.js";
+import { clearRefreshCookieOptions } from "../config/refreshCookie.js";
+import { hashString } from "../utils/hash.js";
 
 const userRoutes = Router();
 
@@ -11,7 +13,7 @@ userRoutes.post("/complete-profile", authMiddleware, async (req, res) => {
   if (!req.user) {
     return res.status(401).json({
       status: false,
-      message: "Unauthorized access.",
+      message: "Session expired. Please log in again.",
     });
   }
 
@@ -69,6 +71,42 @@ userRoutes.post("/complete-profile", authMiddleware, async (req, res) => {
   }
 });
 
+userRoutes.get("/me", authMiddleware, async (req, res) => {
+  if (!req.user) {
+    return res.status(401).json({
+      status: false,
+      message: "Session expired. Please log in again.",
+    });
+  }
+
+  const userId = req.user?.id;
+  try {
+    const userResult = await pool.query(
+      `SELECT email, phone_number, full_name, profile_completed, bvn_verified FROM users WHERE id = $1`,
+      [userId],
+    );
+
+    const user = userResult.rows[0];
+    if (!user) {
+      return res.status(401).json({
+        status: false,
+        message: "Session expired. Please log in again.",
+      });
+    }
+
+    return res.status(200).json({
+      status: true,
+      message: "User retrieved successfully",
+      data: { user: toPublicUser(user) },
+    });
+  } catch (err) {
+    console.error(err);
+    return res
+      .status(500)
+      .json({ status: false, message: "Internal server error" });
+  }
+});
+
 // Logout route
 userRoutes.post("/logout", authMiddleware, async (req, res) => {
   if (!req.user) {
@@ -76,15 +114,17 @@ userRoutes.post("/logout", authMiddleware, async (req, res) => {
   }
 
   const userId = req.user.id;
+  const rawRefreshToken = req.cookies.refreshToken;
 
   try {
-    await pool.query(`DELETE FROM refresh_tokens WHERE user_id = $1`, [userId]);
+    if (rawRefreshToken) {
+      await pool.query(
+        `DELETE FROM refresh_tokens WHERE user_id = $1 AND token_hash = $2`,
+        [userId, hashString(rawRefreshToken)],
+      );
+    }
 
-    res.clearCookie("refreshToken", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-    });
+    res.clearCookie("refreshToken", clearRefreshCookieOptions);
 
     return res.status(200).json({
       status: true,

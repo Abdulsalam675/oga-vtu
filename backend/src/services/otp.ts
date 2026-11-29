@@ -41,6 +41,8 @@ type VerifyOtpResult =
   | { valid: true; email: string }
   | { valid: false; reason: string };
 
+const MAX_ATTEMPTS = 5;
+
 export async function verifyOtp({
   otp_request_uuid,
   otp,
@@ -49,26 +51,28 @@ export async function verifyOtp({
   const hashedUUID = hashString(otp_request_uuid);
 
   const result = await pool.query(
-    `SELECT email, otp_hash
-     FROM otp_requests
-     WHERE id = $1 AND action = $2 AND expires_at > NOW()
-     LIMIT 1`,
-    [hashedUUID, action],
+    `UPDATE otp_requests
+     SET attempts = attempts + 1
+     WHERE id = $1 AND action = $2 AND expires_at > NOW() AND attempts < $3
+     RETURNING email, otp_hash, attempts`,
+    [hashedUUID, action, MAX_ATTEMPTS],
   );
 
   const row = result.rows[0];
-
   if (!row) {
     return { valid: false, reason: "Invalid or expired OTP" };
   }
 
   const match = await compareValues(otp, row.otp_hash);
 
-  if (!match) {
-    return { valid: false, reason: "Invalid or expired OTP" };
+  if (match) {
+    await pool.query(`DELETE FROM otp_requests WHERE id = $1`, [hashedUUID]);
+    return { valid: true, email: row.email };
   }
 
-  await pool.query(`DELETE FROM otp_requests  WHERE id = $1`, [hashedUUID]);
+  if (row.attempts >= MAX_ATTEMPTS) {
+    await pool.query(`DELETE FROM otp_requests WHERE id = $1`, [hashedUUID]);
+  }
 
-  return { valid: true, email: row.email };
+  return { valid: false, reason: "Invalid or expired OTP" };
 }

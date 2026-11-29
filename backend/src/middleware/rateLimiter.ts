@@ -1,36 +1,50 @@
 import rateLimit from "express-rate-limit";
 
-export const dataSavingLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour window
-  limit: 10, // Max 10 submissions per hour per IP
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-  message: {
-    status: false,
-    message: "Too many registration attempts. Please try again later.",
-  },
-});
+const MINUTE = 60 * 1000;
 
-export const actionTriggerLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes window
-  limit: 5, // Max 5 requests per 15 minutes per IP
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-  message: {
-    status: false,
-    message:
-      "Too many requests. Please wait a few minutes before trying again.",
-  },
-});
+// Helper so every limiter has the same response shape
+function createLimiter(windowMs: number, limit: number, message: string) {
+  return rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { status: false, message },
+  });
+}
 
-export const codeVerificationLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes window
-  limit: 5, // Max 5 entry attempts per 15 minutes per IP
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-  message: {
-    status: false,
-    message:
-      "Too many incorrect verification attempts. Please try again after 15 minutes.",
-  },
-});
+export const requestOtpLimiter = createLimiter(
+  15 * MINUTE,
+  5,
+  "Too many code requests. Please try again in a few minutes.",
+);
+
+export const verifyOtpLimiter = createLimiter(
+  15 * MINUTE,
+  10,
+  "Too many verification attempts. Please try again later.",
+);
+
+export const loginLimiter = createLimiter(
+  15 * MINUTE,
+  5,
+  "Too many login attempts. Please try again later.",
+);
+
+export const signupLimiter = createLimiter(
+  60 * MINUTE,
+  10,
+  "Too many signup attempts. Please try again later.",
+);
+
+export const resetPasswordLimiter = createLimiter(
+  15 * MINUTE,
+  5,
+  "Too many password reset attempts. Please try again later.",
+);
+
+export const refreshLimiter = createLimiter(
+  15 * MINUTE,
+  60,
+  "Too many requests. Please slow down.",
+);
